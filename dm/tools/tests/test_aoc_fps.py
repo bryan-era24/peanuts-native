@@ -26,9 +26,9 @@ CLOCK_SITE, CLOCK_END = 0x166dc60, 0x166dc6c
 DEVICE_PTR, DEVICE_RATE = 0x2bac798, 0x32d0
 BLOCK = 0x269e150
 NTSC = 0x1ef5f3c         # 59.94
-FRAME_ADD, FRAME_NEXT = 0x857d7c, 0x857d80
-LEFT_SUB, LEFT_NEXT = 0x857da0, 0x857da4
-UI_COUNT, UI_COUNT_NEXT, UI_CARRY = 0xf87894, 0xf87898, 0x40   # the interface frame counter's add (add w8,w8,#2), the instruction after it, the state's carry   # the timeline's frames-left count (sub w10,w10,#1) and the instruction after it   # the scene timeline's frame advance (add w10,w10,#1) and the instruction after it
+FRAME_ADD, FRAME_NEXT = 0x857d7c, 0x857d80   # PEANUTS: the scene timeline's frame advance (add w10,w10,#1) and the instruction after it
+LEFT_SUB, LEFT_NEXT = 0x857da0, 0x857da4     # PEANUTS: the timeline's frames-left count (sub w10,w10,#1) and the instruction after it
+UI_COUNT, UI_COUNT_NEXT, UI_CARRY = 0xf87894, 0xf87898, 0x40   # PEANUTS: the interface frame counter's add (add w8,w8,#2), the instruction after it, the state's carry
 STEP_FLAG, LAST_TICK = 0x14, 0x15   # state page: scripts step this update, the tick they last stepped in
 TICKS, TICK_FRAC = 0x18, 0x1c   # state page: 1/30 s ticks of game time, and the fraction of one carried
 
