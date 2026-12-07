@@ -820,6 +820,7 @@ DM_VK_TEST_HANG	developer	Diagnostics			text			both
 DM_VK_TEXU_ELEM	developer	Diagnostics			text			both						
 DM_VK_TEX_DYN	developer	Diagnostics			text		the proof, for every game	both						
 DM_VK_TEX_LINGER	developer	Graphics			text			both						
+DM_VK_TEX_LINGER_FRESH	developer	Graphics			text			both						
 DM_VK_TEX_MEMO	developer	Memory			text			both						
 DM_VK_TEX_PEEK	developer	Diagnostics			text			both						
 DM_VK_TEX_PEEK_FROM	developer	Diagnostics			text			both						
