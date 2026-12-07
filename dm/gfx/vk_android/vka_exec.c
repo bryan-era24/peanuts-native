@@ -1322,6 +1322,7 @@ static int t2t_depth_draw(vka_img *s, vka_img *d, VkImageSubresourceLayers ss, V
                                                             (unsigned long long)s->serial, ss.mipLevel, (unsigned long long)d->serial, ds.mipLevel, dr.extent.width, dr.extent.height);
     return 1;
 }
+#include "vka_copyclip.h"   // PEANUTS: (copy_t2t, issue #1499)
 static void copy_t2t(const p_copy_t2t *c) {
     if (!c->src || !c->dst) return;
     vka_img *s = vka_tex_get_src(c->src, g_cb), *d = vka_tex_get(c->dst, g_cb);   // PEANUTS: the source is read (vka_tex_get_src)
@@ -1361,6 +1362,28 @@ static void copy_t2t(const p_copy_t2t *c) {
         if (!vka_rs_rect(s, &sr.xoffset, &sr.yoffset, &sr.width, &sr.height) || !vka_rs_rect(d, &dr.xoffset, &dr.yoffset, &dr.width, &dr.height)) return;
         if (same) { if (dr.width < sr.width) sr.width = dr.width; else dr.width = sr.width; if (dr.height < sr.height) sr.height = dr.height; else dr.height = sr.height; }
         c_rs = *c; c_rs.sr = sr; c_rs.dr = dr; if (lin) c_rs.flags |= NVN_COPY_FLAGS_LINEAR_FILTER_BIT; c = &c_rs;   // (a change of scale is filtered, whatever the game asked of its same-size copy)
+    }
+    // PEANUTS end
+    // PEANUTS begin: a same-size copy is kept inside both images (DM_VK_COPY_CLIP, live, default 1; 0 = the game's rectangle as it is, as before). Vulkan allows no
+    // region past an image's level, and Adreno does not stop at the edge: it writes on past the end of the image's memory. Cult of the Lamb (issue #1499) copies its
+    // 1920x1080 frame into the smaller targets of Unity's dynamic resolution (1344x756, about 1709x961, ...): every frame the copy wrote past the target (the kernel logged
+    // GPU page faults, CCU writes "after" an allocation or into one "already freed"), and when the memory there belonged to another image, that image's texels were
+    // overwritten. Text boxes loaded during such frames came out with bands of other textures' blocks and magenta, intermittently from one session to the next.
+    // The console's copy engine clips to the destination surface the same way. The multisample resolve below keeps its own clip (issue #552)
+    p_copy_t2t c_cl;
+    if (!(c->flags & DM_COPY_RESOLVE) && c->sr.width == c->dr.width && c->sr.height == c->dr.height && VKA_ENV("DM_VK_COPY_CLIP", 1)) {
+        uint32_t sw, sh, dw, dh; level_size(s, sl, &sw, &sh); level_size(d, dl, &dw, &dh);
+        int64_t w = c->sr.width, h = c->sr.height;
+        if (!vkcc_clip(c->sr.xoffset, c->sr.yoffset, c->dr.xoffset, c->dr.yoffset, &w, &h, sw, sh, dw, dh)) {
+            static _Atomic int n0; if (atomic_fetch_add(&n0, 1) < 4) VLOG("texture copy %dx%d from serial %llu (%ux%u) at %d,%d to serial %llu (%ux%u) at %d,%d: nothing inside both images, left out",
+                c->sr.width, c->sr.height, (unsigned long long)s->serial, sw, sh, c->sr.xoffset, c->sr.yoffset, (unsigned long long)d->serial, dw, dh, c->dr.xoffset, c->dr.yoffset);
+            return; }
+        if (w != c->sr.width || h != c->sr.height) {
+            static _Atomic uint64_t nc; uint64_t k = atomic_fetch_add(&nc, 1) + 1;
+            if (k <= 4 || !(k & (k - 1))) VLOG("texture copy %dx%d from serial %llu (%ux%u) to serial %llu (%ux%u): kept to the %lldx%lld inside both images (%llu so far; DM_VK_COPY_CLIP=0: as asked)",
+                c->sr.width, c->sr.height, (unsigned long long)s->serial, sw, sh, (unsigned long long)d->serial, dw, dh, (long long)w, (long long)h, (unsigned long long)k);
+            c_cl = *c; c_cl.sr.width = c_cl.dr.width = (int)w; c_cl.sr.height = c_cl.dr.height = (int)h; c = &c_cl;
+        }
     }
     // PEANUTS end
     VkImageAspectFlags sa = s->aspect & (s->f.kind >= 3 ? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_COLOR_BIT), da = d->aspect;
